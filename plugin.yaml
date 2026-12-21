@@ -1,0 +1,19 @@
+name: hermes-coding-inbox
+label: Coding Inbox
+version: 0.1.0
+description: >-
+  One inbox for the coding-agent CLIs installed on this machine. Lists local
+  Codex CLI, Claude Code CLI and OpenCode sessions, shows the latest message
+  and activity for each, and gives a resume command. Transcript text is
+  untrusted input and is only rendered as plain text.
+author: Tejas Ghalsasi
+license: MIT
+kind: standalone
+requires_hermes: ">=0.21.5"
+homepage: https://github.com/tejasghalsasi/hermes-coding-inbox
+provides_tools: []
+provides_hooks: []
+tags:
+  - coding-agents
+  - sessions
+  - inbox
