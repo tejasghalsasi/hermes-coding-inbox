@@ -1,8 +1,7 @@
 """Hermes plugin registration for hermes-coding-inbox.
 
-The tool and command registrations are added in the reader and tool
-milestones; this module is the single registration entry point so the host
-only ever imports one function.
+Single registration entry point: two agent tools and the /coding command.
+Nothing here reads a store at import or registration time.
 """
 
 from __future__ import annotations
@@ -10,6 +9,20 @@ from __future__ import annotations
 
 def register(ctx):
     """Register the plugin's tools and slash command."""
-    # Tools (coding_sessions, coding_session_read) and the /coding command are
-    # registered here once the reader layer lands.
+    from . import commands, tools
+
+    for schema in tools.TOOL_SCHEMAS:
+        ctx.register_tool(
+            name=schema["name"],
+            toolset=tools.TOOLSET,
+            schema=schema,
+            handler=tools.make_handler(schema["name"]),
+        )
+    ctx.register_command(
+        "coding",
+        commands.make_command(),
+        description="List local coding-agent CLI sessions or read one transcript",
+        args_hint="[list | read <harness> <session-id> | help]",
+    )
     return None
+
