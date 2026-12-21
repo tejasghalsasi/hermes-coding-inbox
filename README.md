@@ -2,33 +2,260 @@
 
 One inbox for the coding-agent CLIs already installed on your machine.
 
-Hermes Agent is one assistant, but a working machine usually has more than one
-coding agent on it: Codex CLI, Claude Code CLI and OpenCode all keep their own
-local session history. "What did Codex do last night, is that Claude session
-still running, how do I get back to that OpenCode session" has no single place
-to look. This plugin adds one.
+A working machine usually has more than one coding agent on it: Codex CLI, Claude
+Code CLI and OpenCode each keep their own local session history. "What did Codex
+do last night, is that Claude session still running, how do I get back to that
+OpenCode session" has no single place to look. This plugin adds one.
 
-It is a single Hermes plugin package with two halves:
+Hermes Agent gains two tools and a slash command. Hermes Desktop gains a Coding
+Inbox page with a session list, filters and a transcript viewer. Both halves read
+the same normalized records from the same local session stores.
 
-- Agent half: `coding_sessions` and `coding_session_read` tools plus a
-  `/coding` slash command.
-- Desktop half: a "Coding agents" pane in Hermes Desktop that calls the
-  plugin's own backend routes.
+The plugin is read-only. It never starts a coding CLI, never writes to a session
+store, never edits a transcript, and makes no network requests of its own.
 
-It reads the CLIs' local session stores directly, read-only. It never starts a
-CLI, never edits a transcript and never sends anything anywhere. Session status
-is inferred from what the local store shows; it is not an authoritative runtime
-status.
+## What you get
 
-## Status
+Agent half:
 
-Early build. The repository layout, manifest and package skeleton exist; the
-readers, tools and desktop pane are landing next. Expect the README to grow
-screenshots, architecture, limitations and test results as those land.
+- `coding_sessions` tool: list normalized sessions across Codex CLI, Claude Code
+  CLI and OpenCode, newest activity first, with filters for harness, inferred
+  state and free-text query.
+- `coding_session_read` tool: read one session's transcript as plain text, with
+  turn and character caps.
+- `/coding` slash command: `/coding` lists sessions, `/coding read <harness>
+  <session-id>` prints a transcript, `/coding help` shows usage.
+
+Desktop half:
+
+- A full page at `/coding-inbox` in Hermes Desktop, reachable from a sidebar
+  row ("Coding Inbox") and the command palette (`coding-inbox.open`).
+- Store availability badges, a search field, harness and state filters, an
+  "Include ended" switch, keyboard row navigation (ArrowUp / ArrowDown), a
+  detail pane with plain-text turns, the resume command with a copy button, and
+  loading, empty and error states.
+- Backed by the plugin's own read-only routes under
+  `/api/plugins/hermes-coding-inbox/`:
+
+  - `GET /status` - harness availability and limits
+  - `GET /sessions` - same query parameters and response envelope as the
+    `coding_sessions` tool
+  - `GET /sessions/{harness}/{session_id}` - same envelope as
+    `coding_session_read`
+
+  Error mapping: 400 `invalid_arguments`, 404 `not_found`, 422 `unreadable`, 500
+  `read_failed`.
 
 ## Install
 
-Not ready for install yet.
+Requirements: Hermes Agent 0.21.5 or newer, Python 3.10 or newer.
+
+```
+hermes plugins install tejasghalsasi/hermes-coding-inbox --ref <40-character-commit-sha> --enable
+hermes plugins doctor hermes-coding-inbox
+```
+
+Pin `--ref` to a full commit SHA so an install is reproducible. Restart the
+Hermes gateway (and Hermes Desktop if you use it) so the plugin's tools, command
+and routes load.
+
+Verify after restart:
+
+- `hermes plugins list` shows `hermes-coding-inbox` enabled.
+- `/coding help` in a chat session prints the command usage.
+- Ask the agent "list my coding sessions" and it calls `coding_sessions`.
+
+Remove:
+
+```
+hermes plugins remove hermes-coding-inbox
+```
+
+Removal deletes the plugin code only. It never touches the coding-agent session
+stores.
+
+## Data sources
+
+| Harness | Store (read-only) | Path override | Resume command |
+| --- | --- | --- | --- |
+| Codex CLI | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` and `.jsonl.zst` | `HERMES_CODING_INBOX_CODEX_DIR` | `codex resume <id>` |
+| Claude Code | `~/.claude/projects/<project>/<uuid>.jsonl` | `HERMES_CODING_INBOX_CLAUDE_DIR` | `claude --resume <id>` |
+| OpenCode | `~/.local/share/opencode/opencode.db` (sqlite) | `HERMES_CODING_INBOX_OPENCODE_DB` | `opencode --session <id>` |
+
+The path overrides exist for tests and non-standard installs. All three readers
+return an empty list when a store is absent; a broken store never hides the
+other two.
+
+Supported CLI versions and environments:
+
+- OpenCode: sqlite schema verified against OpenCode 1.18.31 on Linux. Columns are
+  read through `PRAGMA table_info`, so older schemas that lack a column do not
+  break the reader. Only top-level sessions are listed.
+- Codex CLI: rollout JSONL, plain and zstd-compressed. `.zst` files use the
+  optional `zstandard` Python module when installed and fall back to the `zstd`
+  command line tool.
+- Claude Code: parsed from the documented `~/.claude/projects` JSONL layout.
+  This reader is best-effort; no real Claude Code sample was available at build
+  time, so its parsing is covered by synthetic fixtures only.
+- Hermes Agent 0.21.5 or newer (agent tools, slash command, dashboard plugin
+  routes, desktop plugin SDK).
+- Tested on Linux with Python 3.12. macOS uses the same paths and should work;
+  Windows is untested.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph stores["Local session stores (read-only)"]
+        C["~/.codex/sessions"]
+        K["~/.claude/projects"]
+        O["~/.local/share/opencode/opencode.db"]
+    end
+
+    R["hermes_coding_inbox<br/>readers -> normalized SessionRecord"]
+    T["tools.py<br/>coding_sessions / coding_session_read"]
+    Q["commands.py<br/>/coding"]
+    A["dashboard/plugin_api.py<br/>GET /status /sessions /sessions/{harness}/{id}"]
+    D["desktop/plugin.js<br/>Coding Inbox page"]
+
+    stores --> R
+    R --> T
+    R --> Q
+    R --> A
+    A --> D
+```
+
+The pieces:
+
+- `hermes_coding_inbox/models.py`: the normalized `SessionRecord` (id, harness,
+  cwd, title, state, state_basis, last_activity, last_message, cost, tokens,
+  resume_cmd, source), text sanitizing, previews, ISO time helpers and the state
+  vocabulary.
+- `hermes_coding_inbox/readers/`: one reader per harness (`codex.py`,
+  `claude_code.py`, `opencode.py`) plus `collect()` which merges and sorts
+  records and isolates per-store failures.
+- `hermes_coding_inbox/transcript.py`: per-harness transcript reader that returns
+  sanitized, capped plain-text turns and raises `TranscriptUnreadable` for a
+  corrupt store.
+- `hermes_coding_inbox/tools.py`: tool schemas and handlers. Both handlers return
+  a JSON envelope with `ok`, data or `error.code`, `state_source` and an
+  untrusted-text note.
+- `hermes_coding_inbox/commands.py`: the `/coding` command.
+- `hermes_coding_inbox/plugin.py`: single `register(ctx)` entry point that
+  registers the two tools (toolset `coding_inbox`) and the command.
+- `dashboard/plugin_api.py` and `dashboard/manifest.json`: the desktop page's
+  backend routes. Handlers reuse the agent tool handlers, so validation and
+  envelopes cannot drift between the agent and desktop surfaces.
+- `desktop/plugin.js`: the Hermes Desktop page. It imports only
+  `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`, and every request goes
+  through `ctx.rest` to this plugin's own routes.
+
+## Status model
+
+Session state is inferred from the local store. It is not an authoritative
+runtime status: Hermes does not query a running process or a control socket.
+Every record carries `state_source: inferred_from_local_store` and a
+`state_basis` string that says why the state was chosen, and the desktop page
+shows that basis.
+
+- `active`: the store was updated within the last 300 seconds and records no
+  explicit end.
+- `waiting`: an unmatched tool call (a call with no matching output/result) and
+  activity within the same 300 second window.
+- `idle`: not ended. Includes an unmatched tool call older than the window and a
+  session with no recent activity.
+- `ended`: the store records an explicit end: Codex `task_complete`, or an
+  OpenCode archived session.
+- `unknown`: no timestamp, or nothing parseable.
+
+## Privacy and security model
+
+- Read-only by construction: readers open stores read-only and never write,
+  rename or lock them. The plugin never starts a coding CLI and never sends a
+  resume command; it only shows the command for you to copy.
+- Transcripts are untrusted input. Text is stripped of C0/C1 control characters
+  (except newline and tab), truncated to documented caps, and always rendered as
+  plain text. The desktop page passes turns as React text children and never
+  uses HTML injection, `eval` or `dangerouslySetInnerHTML`.
+- The readers and the dashboard backend make no network calls.
+- Agent tool calls do send transcript text into your model context. When the
+  agent calls `coding_session_read` (or you run `/coding read` in a session the
+  agent processes), the returned turns go to whatever model provider Hermes is
+  configured to use, which may be remote. Nothing leaves the machine unless you
+  or the agent read it. Safeguards:
+
+  - default limits: 15 sessions per list, 60 turns and 20000 characters per
+    read; absolute caps 50 sessions, 400 turns, 60000 characters;
+  - when a transcript is truncated, the most recent turns are returned and the
+    response says so;
+  - `include_tools` can be set to false to omit tool call and tool result
+    payloads;
+  - list previews are sanitized and capped at 200 characters.
+
+- No credentials, environment variables or tokens are read, stored or logged.
+  The only environment variables the plugin reads are the three store path
+  overrides listed above.
+- All test fixtures are synthetic: invented ids, `/tmp/demo` paths, invented
+  messages and costs. No real transcripts are in this repository.
+
+## Testing
+
+The test suite runs against synthetic fixture stores in `tests/fixtures` plus
+larger stores generated in temporary directories, so the repository stays small.
+
+```
+python3 -m venv .venv
+.venv/bin/pip install pytest fastapi httpx
+.venv/bin/python -m pytest tests -q
+hermes plugins doctor . --ci
+```
+
+Actual results on the current tree (Linux, Python 3.12): `42 passed` and
+`Plugin Doctor: OK` with 2 tools and 0 hooks registered.
+
+Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
+`test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
+(2). The desktop tests are a source contract check (allowed imports, no em dash,
+no `innerHTML`, `eval` or `require`) and a Node 22 smoke test that imports
+`desktop/plugin.js` against stubbed `@hermes/plugin-sdk` and `react` modules,
+runs `register()`, runs the page component and checks the pure helpers. The Node
+test is skipped when `node` is not installed. The smoke test is not a live
+Hermes Desktop check.
+
+Coverage includes: loading, empty, error, unavailable CLI, corrupted session,
+large transcript, stale session, state boundaries, control-character stripping,
+truncation caps, and the 400/404/422/500 route statuses.
+
+## Screenshots and demo
+
+Screenshots and a short demo GIF will be added after the live Hermes Desktop
+verification pass. No mockup or staged image is presented as a real screenshot.
+The page source is `desktop/plugin.js` and the route tests are
+`tests/test_dashboard_api.py`.
+
+## Known limitations
+
+- Inferred state is a heuristic over files. A session can be actively thinking
+  while its store has not been updated for over 300 seconds, in which case it
+  reads `idle`. Always read `state_basis` before trusting a state.
+- Claude Code parsing is best-effort against the documented layout (see above).
+- Cost and token figures are whatever the CLI store recorded, summed for
+  Claude Code per message id. They are shown with a `~` and are not a billing
+  figure; the plugin never computes prices from tokens.
+- Local machine only. There is no collector or remote host support.
+- The plugin cannot start, stop, message or mark sessions. It only lists and
+  reads them.
+- Live verification in the Hermes Desktop application has not been recorded yet.
+  The desktop half is currently covered by the source contract test, the Node
+  smoke test with stubs, and the backend route tests.
+
+## Contributing
+
+Issues and pull requests are welcome. Run the test command above and
+`hermes plugins doctor . --ci` before opening a pull request. Keep transcript
+handling plain-text only, keep fixtures synthetic (no real transcripts,
+credentials, tokens or personal data), and do not add write paths to session
+stores.
 
 ## License
 
