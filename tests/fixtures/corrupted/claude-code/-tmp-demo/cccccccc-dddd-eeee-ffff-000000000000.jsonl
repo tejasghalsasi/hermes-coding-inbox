@@ -1,0 +1,3 @@
+garbage line
+{"type": "user", "sessionId": "cccccccc-dddd-eeee-ffff-000000000000", "cwd": "/tmp/demo", "timestamp": "2026-12-21T18:40:00.000Z", "message": {"role": "user", "content": "Recovered Claude Code turn"}}
+{"type": "assistant", "sessionId": "cccccccc-dddd-eeee-ffff-000000000000", "timestamp": "2026-12-21T18:40:05.000Z", "message": {"id": "msg_broken", "role": "assistant", "content": [{"type": "text", "text": "truncated

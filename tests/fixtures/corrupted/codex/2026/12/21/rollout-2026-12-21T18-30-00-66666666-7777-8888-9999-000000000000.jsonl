@@ -1,0 +1,5 @@
+not json at all
+{"timestamp": "2026-12-21T18:30:00.000Z", "type": "session_meta", "payload": {"session_id": "66666666-7777-8888-9999-000000000000", "cwd": "/tmp/demo"}}
+[1, 2, 3]
+{"timestamp": "2026-12-21T18:30:05.000Z", "type": "response_item", "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Recovered from a partially written transcript"}]}}
+{"truncated_line": "cut off mid-write
