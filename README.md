@@ -159,9 +159,13 @@ exit map) and a proof harness. See [docs/LANE.md](docs/LANE.md) for the
 contract, the prompt envelope, the exit-code mapping and the open questions.
 The adapters under `adapters/` implement that interface for all three CLIs,
 with shared helpers in `adapters/base.py` and tests in
-`tests/test_adapters.py`. The proof harness that drives a scratch kanban
-board with these adapters is the next step and will live in
-`scripts/lane_proof.py`.
+`tests/test_adapters.py`. `adapters/runner.py` is the generic runner that
+composes the prompt envelope, runs the CLI with a minimal environment and a
+timeout, and applies the terminator with the claim-scoped run id.
+`scripts/lane_proof.py` drives the real kanban dispatcher (`dispatch_once`)
+against a scratch board with stub CLIs and asserts the board state, the run
+metadata and the crash backstop: `43/43 checks passed` on the current tree.
+It needs a Python that can import hermes-agent and is not a live model run.
 
 ## Status model
 
@@ -223,12 +227,13 @@ python3 -m venv .venv
 hermes plugins doctor . --ci
 ```
 
-Actual results on the current tree (Linux, Python 3.12): `79 passed` and
+Actual results on the current tree (Linux, Python 3.12): `92 passed` and
 `Plugin Doctor: OK` with 2 tools and 0 hooks registered.
 
 Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
 `test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
-(2), `test_docs.py` (3), `test_adapters.py` (34). The desktop tests are a
+(2), `test_docs.py` (3), `test_adapters.py` (34), `test_runner.py` (12),
+`test_lane_proof.py` (1). The desktop tests are a
 source contract check (allowed imports, no em dash, no `innerHTML`, `eval` or
 `require`) and a Node 22 smoke test that imports `desktop/plugin.js` against
 stubbed `@hermes/plugin-sdk` and `react` modules, runs `register()`, runs the
@@ -236,7 +241,12 @@ page component and checks the pure helpers. The Node test is skipped when
 `node` is not installed. The smoke test is not a live Hermes Desktop check.
 The adapter tests (Track A) use stub CLI shell scripts on a temporary PATH for
 `detect()` and synthetic JSON events for `parse()`; they are not a live run of
-Codex CLI, Claude Code CLI or OpenCode.
+Codex CLI, Claude Code CLI or OpenCode. The runner tests cover the prompt
+envelope, the child environment allowlist, timeout handling and the terminator
+mapping against a fake kanban module. `test_lane_proof.py` reruns
+`scripts/lane_proof.py` against the real kanban dispatcher when a hermes-agent
+runtime is present and skips otherwise; it is a stub-CLI contract test, not a
+live model run.
 
 Coverage includes: loading, empty, error, unavailable CLI, corrupted session,
 large transcript, stale session, state boundaries, control-character stripping,

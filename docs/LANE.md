@@ -123,7 +123,9 @@ small prompt envelope around the card title, body and workspace path:
 The runner takes the CLI's final message as the completion summary and adds
 structured metadata: `{cli, exit_code, session_id, duration_seconds,
 tokens?, cost?, changed_files?}`. No secrets in summary or metadata; run
-rows are durable.
+rows are durable. The kernel's `block_task` accepts only a reason and a block
+kind (no metadata object), so for blocked outcomes the reason string carries
+the exit code and error detail and the structured metadata is not stored.
 
 ## Exit code mapping (default)
 
@@ -208,6 +210,14 @@ exported. This is cooperative containment, not OS confinement.
   last step's text as the final message.
 - `adapters/__init__.py`: `ADAPTERS`, `get_adapter(harness)` and
   `list_adapters()`.
+- `adapters/runner.py`: the generic runner: prompt envelope
+  (`compose_prompt`), minimal child environment (allowlisted variables plus
+  the dispatcher kanban variables, `build_child_env`), process-group CLI
+  execution with a hard timeout (`run_cli`), bounded run logs (`write_log`),
+  handoff metadata (`build_metadata`) and the terminator call
+  (`apply_terminator`, which calls `complete_task`, `request_review` or
+  `block_task` with `expected_run_id`; no `--force`). `make_spawn_fn` wires
+  all of this into a `dispatch_once(spawn_fn=...)` callback.
 
 Verification status: the flag sets were checked against `opencode run --help`
 on OpenCode 1.18.31 and the bundled codex and claude-code skills in
@@ -215,27 +225,47 @@ hermes-agent. No Codex CLI or Claude Code CLI binary was available on the
 development machine, and OpenCode JSON event payloads were not captured from a
 live run: the `parse()` shapes are best-effort and are covered only by
 synthetic-output tests (`tests/test_adapters.py`, with stub CLI scripts for
-`detect()`). A live run of each CLI against a scratch kanban board is the
-remaining verification step.
+`detect()`). The proof harness below drives the real kanban dispatcher with
+those adapters and stub CLIs. A live run of each real CLI against a scratch
+kanban board is the remaining verification step.
 
 ## Proof harness
 
-`scripts/lane_proof.py` (next step in this repo) creates a throwaway kanban
-board with the kernel's own API, creates a task assigned to `cli:<harness>`,
-runs `dispatch_once(conn, spawn_fn=...)` with the runner's spawn_fn against
-a stub CLI script that emits canned output (and, for failure cases, a
-canned exit code), then asserts:
+`scripts/lane_proof.py` creates a throwaway kanban board in a temporary
+`HERMES_KANBAN_HOME`, a scratch git workspace and stub `codex` CLI scripts on
+`PATH`, creates tasks assigned to `cli:codex`, runs
+`dispatch_once(conn, spawn_fn=...)` with the runner's spawn_fn and asserts:
 
-- the task status and outcome after the tick: done for exit 0, blocked for
-  the non-zero, blocked and timeout cases;
-- the run row's summary, metadata (`cli`, `exit_code`, `session_id`) and log
-  path;
-- that the dispatcher never double-spawns, and that a wrapper which dies
-  without a terminator is reaped by the kernel as crashed.
+- exit 0 with a final message: task `done`, run row `completed`, summary is
+  the final message, metadata carries `cli`, `exit_code`, `session_id`,
+  `tokens`, `changed_files` (from `git status`) and the log file exists;
+- a trailing `KANBAN_BLOCK:` marker: task `blocked`, `block_kind`
+  `needs_input`, run summary is the reason;
+- auth failure: `blocked` / `capability`; rate limit, empty output and timeout:
+  `blocked` / `transient`;
+- a second tick spawns nothing and adds no run rows;
+- a wrapper that dies without a terminator (dead worker pid) is reaped by the
+  kernel: run row `crashed`, card re-queued and re-claimed, and the held claim
+  is not double-spawned on the next tick.
 
-The harness uses only local files and the hermes-agent checkout's kanban
-module. It is not a live model run: the stub CLI proves the lane contract,
-not the intelligence of any CLI.
+The harness sets two documented test seams: the dispatcher's profile gate is
+disabled because `cli:codex` is a lane assignee and not a Hermes profile, and
+the crash grace is set to zero. The terminator is applied through the same
+kanban DB functions the `hermes kanban` verbs call (`complete_task`,
+`request_review`, `block_task` with `expected_run_id`); the separate
+`hermes kanban` subprocess hop is not exercised.
+
+Run it with a Python that can import hermes-agent:
+
+```
+~/.hermes/tools/python-*/bin/python3 scripts/lane_proof.py
+```
+
+Result on the current tree (2026-12-21): `lane_proof: 43/43 checks passed`.
+`tests/test_lane_proof.py` reruns the harness when such a runtime is present
+and skips otherwise. The harness uses only local files and the hermes-agent
+checkout's kanban module. It is not a live model run: the stub CLI proves the
+lane contract, not the intelligence of any CLI.
 
 ## Open questions for maintainers
 
