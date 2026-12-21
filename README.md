@@ -157,7 +157,11 @@ and OpenCode CLI as Hermes Kanban worker lanes: one generic runner
 parameterised by config, with one small adapter per CLI (detect, argv, parse,
 exit map) and a proof harness. See [docs/LANE.md](docs/LANE.md) for the
 contract, the prompt envelope, the exit-code mapping and the open questions.
-The adapters and harness under `adapters/` and `scripts/` implement that spec.
+The adapters under `adapters/` implement that interface for all three CLIs,
+with shared helpers in `adapters/base.py` and tests in
+`tests/test_adapters.py`. The proof harness that drives a scratch kanban
+board with these adapters is the next step and will live in
+`scripts/lane_proof.py`.
 
 ## Status model
 
@@ -219,17 +223,20 @@ python3 -m venv .venv
 hermes plugins doctor . --ci
 ```
 
-Actual results on the current tree (Linux, Python 3.12): `42 passed` and
+Actual results on the current tree (Linux, Python 3.12): `79 passed` and
 `Plugin Doctor: OK` with 2 tools and 0 hooks registered.
 
 Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
 `test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
-(2). The desktop tests are a source contract check (allowed imports, no em dash,
-no `innerHTML`, `eval` or `require`) and a Node 22 smoke test that imports
-`desktop/plugin.js` against stubbed `@hermes/plugin-sdk` and `react` modules,
-runs `register()`, runs the page component and checks the pure helpers. The Node
-test is skipped when `node` is not installed. The smoke test is not a live
-Hermes Desktop check.
+(2), `test_docs.py` (3), `test_adapters.py` (34). The desktop tests are a
+source contract check (allowed imports, no em dash, no `innerHTML`, `eval` or
+`require`) and a Node 22 smoke test that imports `desktop/plugin.js` against
+stubbed `@hermes/plugin-sdk` and `react` modules, runs `register()`, runs the
+page component and checks the pure helpers. The Node test is skipped when
+`node` is not installed. The smoke test is not a live Hermes Desktop check.
+The adapter tests (Track A) use stub CLI shell scripts on a temporary PATH for
+`detect()` and synthetic JSON events for `parse()`; they are not a live run of
+Codex CLI, Claude Code CLI or OpenCode.
 
 Coverage includes: loading, empty, error, unavailable CLI, corrupted session,
 large transcript, stale session, state boundaries, control-character stripping,

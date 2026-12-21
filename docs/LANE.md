@@ -76,13 +76,14 @@ Adapter interface (implemented in `adapters/`):
   non-interactive argv with workspace-confined permission flags and
   machine-readable output where the CLI supports it. Returns an argv list,
   never a shell string.
-- `parse(stdout, stderr, exit_code, duration) -> ParsedResult`: extract the
-  final human-readable message (the summary), the session id (resume
-  handle), token and cost figures when the CLI reports them, changed files
-  from git when the workspace is a git repo, and classified error hints
-  (auth, rate limit, timeout).
-- `map_exit(code, parsed, timed_out) -> Terminator`: map the outcome to
-  exactly one terminator: complete, request_review, or block with a kind.
+- `parse(stdout, stderr, exit_code, duration, workspace=None) -> ParsedResult`:
+  extract the final human-readable message (the summary), the session id
+  (resume handle), token and cost figures when the CLI reports them, changed
+  files from git when the workspace is a git repo, and classified error hints
+  (auth, rate limit).
+- `map_exit(code, parsed, timed_out, request_review=False) -> Terminator`: map
+  the outcome to exactly one terminator: complete, request_review, or block
+  with a kind.
 - `config`: the per-CLI table: binary names, permission flags, output
   format flag, resume syntax.
 
@@ -184,6 +185,38 @@ exported. This is cooperative containment, not OS confinement.
   the CLI; do not leak the caller's whole environment.
 - Run the CLI in its own process group and kill the group on timeout so
   child processes do not outlive the card.
+
+## Adapters in this repo
+
+`adapters/` implements the interface above:
+
+- `adapters/base.py`: shared records (`Detection`, `ParsedResult`,
+  `Terminator`), prompt and option validation, JSON event handling, error
+  pattern classification, the `KANBAN_BLOCK:` marker split, `git status`
+  changed-file listing and the default exit map.
+- `adapters/codex.py`: Codex CLI. Default argv
+  `codex exec --sandbox workspace-write --json <prompt>`. Parses the newer
+  `thread.started` / `item.completed` / `turn.completed` JSONL events, the
+  older `msg` events, and plain text as a fallback.
+- `adapters/claude_code.py`: Claude Code CLI. Default argv
+  `claude -p --output-format json --permission-mode acceptEdits <prompt>`.
+  Parses the single `type: result` object (and `stream-json` lines), reads
+  `session_id`, `total_cost_usd` and the `usage` counts.
+- `adapters/opencode.py`: OpenCode CLI. Default argv
+  `opencode run --format json <prompt>`. Parses `step_start` / `text` /
+  `step_finish` JSONL events, sums per-step tokens and cost, and takes the
+  last step's text as the final message.
+- `adapters/__init__.py`: `ADAPTERS`, `get_adapter(harness)` and
+  `list_adapters()`.
+
+Verification status: the flag sets were checked against `opencode run --help`
+on OpenCode 1.18.31 and the bundled codex and claude-code skills in
+hermes-agent. No Codex CLI or Claude Code CLI binary was available on the
+development machine, and OpenCode JSON event payloads were not captured from a
+live run: the `parse()` shapes are best-effort and are covered only by
+synthetic-output tests (`tests/test_adapters.py`, with stub CLI scripts for
+`detect()`). A live run of each CLI against a scratch kanban board is the
+remaining verification step.
 
 ## Proof harness
 
