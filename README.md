@@ -150,6 +150,15 @@ The pieces:
   `@hermes/plugin-sdk`, `react` and `react/jsx-runtime`, and every request goes
   through `ctx.rest` to this plugin's own routes.
 
+### Track A: external CLI worker lane
+
+The repo also carries the specification for running Codex CLI, Claude Code CLI
+and OpenCode CLI as Hermes Kanban worker lanes: one generic runner
+parameterised by config, with one small adapter per CLI (detect, argv, parse,
+exit map) and a proof harness. See [docs/LANE.md](docs/LANE.md) for the
+contract, the prompt envelope, the exit-code mapping and the open questions.
+The adapters and harness under `adapters/` and `scripts/` implement that spec.
+
 ## Status model
 
 Session state is inferred from the local store. It is not an authoritative

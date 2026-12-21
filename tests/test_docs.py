@@ -1,0 +1,68 @@
+"""Documentation contract tests.
+
+The public docs are part of the deliverable: the README is the product
+README and docs/LANE.md is the Track A worker-lane specification. These
+tests keep the required sections present and keep typography plain (no em
+dash characters anywhere in the tracked text files).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+LANE_TERMS = [
+    "not yet a paved path",
+    "HERMES_KANBAN_TASK",
+    "HERMES_KANBAN_WORKSPACE",
+    "HERMES_KANBAN_RUN_ID",
+    "kanban_complete",
+    "kanban_request_review",
+    "kanban_block",
+    "KANBAN_BLOCK",
+    "Proof harness",
+]
+
+README_SECTIONS = [
+    "## What you get",
+    "## Install",
+    "## Data sources",
+    "## Architecture",
+    "## Status model",
+    "## Privacy and security model",
+    "## Testing",
+    "## Known limitations",
+    "## Contributing",
+    "## License",
+]
+
+
+def test_readme_has_required_sections() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for heading in README_SECTIONS:
+        assert heading in text, heading
+    assert "docs/LANE.md" in text
+
+
+def test_lane_spec_exists_and_covers_contract() -> None:
+    path = ROOT / "docs" / "LANE.md"
+    assert path.is_file()
+    text = path.read_text(encoding="utf-8")
+    for term in LANE_TERMS:
+        assert term in text, term
+
+
+def test_no_em_dash_or_emoji_in_text_files() -> None:
+    suffixes = {".md", ".py", ".js", ".json", ".yaml", ".yml", ".txt"}
+    skipped = {".git", ".venv", "__pycache__", ".pytest_cache"}
+    bad = []
+    for path in ROOT.rglob("*"):
+        if not path.is_file() or path.suffix not in suffixes:
+            continue
+        if any(part in skipped for part in path.parts):
+            continue
+        content = path.read_text(encoding="utf-8")
+        if "\u2014" in content or any(ord(ch) >= 0x1F000 for ch in content):
+            bad.append(str(path.relative_to(ROOT)))
+    assert bad == []
