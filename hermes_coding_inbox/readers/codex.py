@@ -263,8 +263,13 @@ def _read_file(path: Path, now: datetime) -> SessionRecord | None:
 def list_sessions(
     root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
+    skipped: list[str] | None = None,
 ) -> list[SessionRecord]:
-    """List Codex CLI rollout sessions, newest file first."""
+    """List Codex CLI rollout sessions, newest file first.
+
+    A transcript that cannot be read or has no parseable records is recorded
+    in ``skipped`` (when given) instead of disappearing silently.
+    """
     base = Path(root).expanduser() if root else default_root()
     if not base.is_dir():
         return []
@@ -274,7 +279,11 @@ def list_sessions(
         try:
             record = _read_file(path, now)
         except (OSError, subprocess.SubprocessError):
+            if skipped is not None:
+                skipped.append(f"codex: skipped unreadable transcript {path.name}")
             continue
         if record is not None:
             records.append(record)
+        elif skipped is not None:
+            skipped.append(f"codex: skipped unreadable transcript {path.name}")
     return records

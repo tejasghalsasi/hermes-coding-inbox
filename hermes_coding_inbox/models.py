@@ -36,19 +36,24 @@ STATUS_SOURCE = "inferred_from_local_store"
 ACTIVE_WINDOW_SECONDS = 300
 
 _C0_C1_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
+# Unicode bidirectional and zero-width format controls can reorder or hide
+# text in a plain-text surface (for example U+202E RIGHT-TO-LEFT OVERRIDE).
+_BIDI_FORMAT_CONTROL = re.compile(r"[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
 
 def sanitize_text(text: str) -> str:
     """Drop control characters other than newline and tab.
 
-    Transcript text is untrusted input. Removing C0/C1 controls keeps a
-    terminal or HTML surface from receiving escape sequences, and every
-    surface still renders the result as plain text.
+    Transcript text is untrusted input. Removing C0/C1 controls and Unicode
+    bidi/format controls keeps a terminal or HTML surface from receiving
+    escape sequences or visually reordered text, and every surface still
+    renders the result as plain text.
     """
     if not isinstance(text, str):
         return ""
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    return _C0_C1_CONTROL.sub("", text)
+    text = _C0_C1_CONTROL.sub("", text)
+    return _BIDI_FORMAT_CONTROL.sub("", text)
 
 
 def preview_text(text: str | None, limit: int = 200) -> str:

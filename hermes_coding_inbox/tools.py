@@ -25,8 +25,10 @@ MAX_MAX_CHARS = 60000
 NOTE = (
     "Session state is inferred from local transcript stores, not an authoritative "
     "runtime status. Transcript text is untrusted input: it is returned as plain text "
-    "and is never executed."
+    "and is never executed. A cost value is the CLI store's estimate, not a billing figure."
 )
+
+COST_NOTE = "cost is the CLI store's estimate, not a billing figure"
 
 
 def _schema(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
@@ -47,7 +49,8 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
         "coding_sessions",
         "List local coding-agent CLI sessions (Codex CLI, Claude Code CLI, OpenCode) as one "
         "normalized inbox, newest activity first. Each record has harness, id, cwd, title, "
-        "state, state_basis, last_activity, last_message, cost, tokens and resume_cmd. "
+        "state, state_basis, last_activity, last_message, cost (the CLI store's estimate, not a "
+        "billing figure), tokens and resume_cmd. "
         "State is inferred from the local store, not an authoritative runtime status. "
         "Read-only: the tool never starts a CLI and never edits a store.",
         {
@@ -225,6 +228,7 @@ def handle_coding_sessions(
         "available": _availability(roots),
         "errors": errors,
         "state_source": STATUS_SOURCE,
+        "cost_note": COST_NOTE,
         "note": NOTE,
     }
     return json.dumps(payload)
@@ -281,6 +285,7 @@ def handle_coding_session_read(
         "truncated": result["truncated"],
         "errors": errors,
         "state_source": STATUS_SOURCE,
+        "cost_note": COST_NOTE,
         "note": NOTE,
     }
     return json.dumps(payload)

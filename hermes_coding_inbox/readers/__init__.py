@@ -49,7 +49,7 @@ def collect(
     )
     for name, func, key in readers:
         try:
-            found = func(root=roots.get(key), now=now)
+            found = func(root=roots.get(key), now=now, skipped=errors)
         except Exception as exc:  # noqa: BLE001 - isolate a broken store
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
             continue

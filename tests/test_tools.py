@@ -313,7 +313,8 @@ def test_corrupted_and_missing_stores(tmp_path: Path) -> None:
     payload = json.loads(tools.handle_coding_sessions({}, roots={"codex": root}, now=NOW))
     assert payload["ok"] is True
     assert payload["sessions"] == []
-    assert payload["errors"] == []
+    assert len(payload["errors"]) == 1
+    assert "skipped unreadable transcript" in payload["errors"][0]
 
     payload = json.loads(
         tools.handle_coding_session_read(
@@ -363,3 +364,25 @@ def test_command_registered_by_plugin(stores) -> None:
     sessions_handler = ctx.tools["coding_sessions"]["handler"]
     payload = json.loads(sessions_handler({}))
     assert payload["ok"] is True and payload["count"] == 3
+
+
+def test_cost_is_labelled_as_store_estimate(stores) -> None:
+    payload = json.loads(tools.handle_coding_sessions({}, now=NOW))
+    assert payload["ok"] is True
+    assert "not a billing figure" in payload["cost_note"]
+    assert "not a billing figure" in payload["note"]
+    read = json.loads(
+        tools.handle_coding_session_read({"harness": "codex", "session_id": CODEX_ID}, now=NOW)
+    )
+    assert "not a billing figure" in read["cost_note"]
+
+
+def test_skipped_corrupted_transcript_is_reported(tmp_path: Path) -> None:
+    root = tmp_path / "broken-codex"
+    day = root / "2026" / "12" / "21"
+    day.mkdir(parents=True)
+    (day / f"rollout-2026-12-21T19-55-00-{CODEX_ID}.jsonl").write_text("", encoding="utf-8")
+    payload = json.loads(tools.handle_coding_sessions({}, roots={"codex": root}, now=NOW))
+    assert payload["ok"] is True
+    assert payload["count"] == 0
+    assert any("skipped unreadable transcript" in message for message in payload["errors"])

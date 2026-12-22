@@ -144,11 +144,13 @@ def _row_to_record(
 def list_sessions(
     root: str | os.PathLike[str] | None = None,
     now: datetime | None = None,
+    skipped: list[str] | None = None,
 ) -> list[SessionRecord]:
     """List top-level OpenCode sessions from the sqlite store, read-only.
 
     Sub-sessions (rows with a parent_id) are child agent runs; the inbox lists
-    the top-level sessions a person can resume.
+    the top-level sessions a person can resume. Rows that cannot be converted
+    are recorded in ``skipped`` (when given) instead of disappearing silently.
     """
     db_path = Path(root).expanduser() if root else default_db_path()
     if not db_path.is_file():
@@ -161,6 +163,11 @@ def list_sessions(
         conn.row_factory = sqlite3.Row
         columns = _columns(conn, "session")
         if "id" not in columns:
+            if skipped is not None:
+                try:
+                    conn.execute("select 1 from sqlite_master limit 1").fetchall()
+                except sqlite3.Error as exc:
+                    skipped.append(f"opencode: could not read the sqlite store ({exc})")
             return []
         wanted = [
             "id",
@@ -191,8 +198,12 @@ def list_sessions(
             record = _row_to_record(conn, row, db_path, part_columns, now)
             if record is not None:
                 records.append(record)
+            elif skipped is not None:
+                skipped.append(f"opencode: skipped unreadable session row {row['id']}")
         return records
-    except sqlite3.Error:
+    except sqlite3.Error as exc:
+        if skipped is not None:
+            skipped.append(f"opencode: could not read the sqlite store ({exc})")
         return []
     finally:
         if conn is not None:

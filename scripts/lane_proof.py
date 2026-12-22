@@ -25,7 +25,7 @@ separate `hermes kanban` subprocess hop is not exercised here.
 Run with a Python that can import hermes-agent (the Hermes runtime python),
 for example:
 
-    /home/tg/.hermes/tools/python-*-linux-x64/bin/python3 scripts/lane_proof.py
+    ~/.hermes/tools/python-*/bin/python3 scripts/lane_proof.py
 
 or pass --hermes-agent to point at a hermes-agent checkout.
 """

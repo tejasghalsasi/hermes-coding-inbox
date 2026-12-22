@@ -295,7 +295,8 @@ def test_fully_corrupted_stores_degrade_cleanly(tmp_path: Path) -> None:
     )
     assert payload["ok"] is True
     assert payload["count"] == 1
-    assert payload["errors"] == []
+    assert len(payload["errors"]) == 1
+    assert "opencode" in payload["errors"][0]
 
 
 def test_large_codex_transcript_truncates_to_latest(tmp_path: Path) -> None:

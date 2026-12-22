@@ -323,3 +323,10 @@ def test_preview_text_strips_controls_and_whitespace() -> None:
     raw = "hello\x1b[31m red\x07\nworld"
     assert preview_text(raw, 100) == "hello[31m red world"
     assert preview_text("x" * 50, 10) == "xxxxxxxxxx..."
+
+
+def test_sanitize_text_strips_bidi_and_zero_width_controls() -> None:
+    from hermes_coding_inbox.models import sanitize_text
+
+    assert sanitize_text("hidden\u202egnp.exe") == "hiddengnp.exe"
+    assert sanitize_text("a\u200db\u200e c\ufeff") == "ab c"

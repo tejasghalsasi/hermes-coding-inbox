@@ -109,8 +109,8 @@ was run, not that the surface is known broken.
 | Hermes Desktop page | Hermes Desktop 1.0.3 (local source build, Electron) | Verified: page opened live from the packaged app on a virtual display, list and detail views read synthetic fixture sessions | Not tested | Not tested |
 | Hermes Webapp page | Hermes Agent 1.0.3 Webapp, Chrome 158 (headless) | Verified: Webapp served from an isolated home, page opened in Chrome from the one-use launch link, enabled in Hermes Market > Plugins, sidebar row, list and detail views read the synthetic fixture sessions | Not tested | Not tested |
 | OpenCode reader | sqlite schema of OpenCode 1.18.31 | Verified against synthetic fixtures built with that schema; columns read through `PRAGMA table_info`, top-level sessions only | Not tested (same home path) | Not tested (store path not handled) |
-| Codex CLI reader | rollout JSONL, plain and `.zst` | Verified against synthetic rollout events and a `.zst` fixture; `.zst` uses the optional `zstandard` module, else the `zstd` CLI | Not tested (same home path) | Not tested (store path not handled) |
-| Claude Code reader | documented `~/.claude/projects` JSONL layout | Best-effort: synthetic fixtures only, no real Claude Code store was available at build time | Not tested | Not tested |
+| Codex CLI reader | rollout JSONL, plain and `.zst`; fixture records `cli_version` 0.50.0, no version gate | Verified against synthetic rollout events and a `.zst` fixture; `.zst` uses the optional `zstandard` module, else the `zstd` CLI | Not tested (same home path) | Not tested (store path not handled) |
+| Claude Code reader | documented `~/.claude/projects` JSONL layout; no CLI version tested | Best-effort: synthetic fixtures only, no real Claude Code store was available at build time | Not tested | Not tested |
 | Track A adapters and proof harness | stub CLIs against the real kanban dispatcher | Verified: 43/43 proof checks; detectors, parsers and exit maps covered by tests with stub CLIs and synthetic output, not a live CLI run | Not tested | Not tested |
 
 The plugin requires Hermes Agent 0.21.5 or newer (agent tools, slash command,
@@ -203,12 +203,13 @@ shows that basis.
 ## Privacy and security model
 
 - Read-only by construction: readers open stores read-only and never write,
-  rename or lock them. The plugin never starts a coding CLI and never sends a
-  resume command; it only shows the command for you to copy.
+  rename or lock them. The inbox plugin never starts a coding CLI and never
+  sends a resume command; it only shows the command for you to copy.
 - Transcripts are untrusted input. Text is stripped of C0/C1 control characters
-  (except newline and tab), truncated to documented caps, and always rendered as
-  plain text. The desktop page passes turns as React text children and never
-  uses HTML injection, `eval` or `dangerouslySetInnerHTML`.
+  (except newline and tab) and of Unicode bidi and zero-width format controls,
+  truncated to documented caps, and always rendered as plain text. The desktop
+  page passes turns as React text children and never uses HTML injection,
+  `eval` or `dangerouslySetInnerHTML`.
 - The readers and the dashboard backend make no network calls.
 - Agent tool calls do send transcript text into your model context. When the
   agent calls `coding_session_read` (or you run `/coding read` in a session the
@@ -222,11 +223,23 @@ shows that basis.
     response says so;
   - `include_tools` can be set to false to omit tool call and tool result
     payloads;
-  - list previews are sanitized and capped at 200 characters.
+  - list previews are sanitized and capped: titles at 80 characters, the
+    last-message snippet at 600 characters.
 
 - No credentials, environment variables or tokens are read, stored or logged.
-  The only environment variables the plugin reads are the three store path
-  overrides listed above.
+  The inbox plugin reads only the three store path overrides listed above. A
+  fully unreadable transcript is reported in `errors` (the page shows it as
+  `Some stores could not be read: ...`) instead of disappearing.
+- Cost is an estimate, not a bill: the `cost` value is whatever the CLI store
+  recorded. Tool responses carry `cost_note` and the shared note says so; the
+  desktop page shows it as `~$0.42` with a "reported by the CLI store, not a
+  billing figure" label. The plugin never computes prices from tokens.
+- Track A is separate from the inbox plugin: `adapters/` and
+  `scripts/lane_proof.py` implement the Kanban worker-lane runner and
+  therefore spawn an external coding CLI for a card, passing the card prompt
+  to that CLI and its model provider. The runner passes an allowlisted
+  environment; the adapters check auth environment variable names only, never
+  their values; logs are bounded. See [docs/LANE.md](docs/LANE.md).
 - All test fixtures are synthetic: invented ids, `/tmp/demo` paths, invented
   messages and costs. No real transcripts are in this repository.
 
@@ -242,10 +255,10 @@ python3 -m venv .venv
 hermes plugins doctor . --ci
 ```
 
-Actual results on the current tree (Linux, Python 3.12): `95 passed` and
+Actual results on the current tree (Linux, Python 3.12): `98 passed` and
 `Plugin Doctor: OK` with 2 tools and 0 hooks registered.
 
-Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
+Test files: `test_package.py` (2), `test_readers.py` (9), `test_tools.py` (14),
 `test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
 (2), `test_docs.py` (6), `test_adapters.py` (34), `test_runner.py` (12),
 `test_lane_proof.py` (1). The desktop tests are a
