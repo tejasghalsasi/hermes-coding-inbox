@@ -59,11 +59,18 @@ Pin `--ref` to a full commit SHA so an install is reproducible. Restart the
 Hermes gateway (and Hermes Desktop if you use it) so the plugin's tools, command
 and routes load.
 
+Hermes Desktop users: the desktop half of this unified package is opt-in. In
+the desktop app open Hermes Market > Plugins, search for "coding" and switch
+Coding Inbox from Off to On. The Coding Inbox row appears in the sidebar right
+away. The toggle is one-time; it survives restarts.
+
 Verify after restart:
 
 - `hermes plugins list` shows `hermes-coding-inbox` enabled.
 - `/coding help` in a chat session prints the command usage.
 - Ask the agent "list my coding sessions" and it calls `coding_sessions`.
+- In Hermes Desktop, the Coding Inbox sidebar row opens the page and lists
+  your sessions.
 
 Remove:
 
@@ -227,12 +234,12 @@ python3 -m venv .venv
 hermes plugins doctor . --ci
 ```
 
-Actual results on the current tree (Linux, Python 3.12): `92 passed` and
+Actual results on the current tree (Linux, Python 3.12): `94 passed` and
 `Plugin Doctor: OK` with 2 tools and 0 hooks registered.
 
 Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
 `test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
-(2), `test_docs.py` (3), `test_adapters.py` (34), `test_runner.py` (12),
+(2), `test_docs.py` (5), `test_adapters.py` (34), `test_runner.py` (12),
 `test_lane_proof.py` (1). The desktop tests are a
 source contract check (allowed imports, no em dash, no `innerHTML`, `eval` or
 `require`) and a Node 22 smoke test that imports `desktop/plugin.js` against
@@ -254,9 +261,33 @@ truncation caps, and the 400/404/422/500 route statuses.
 
 ## Screenshots and demo
 
-Screenshots and a short demo GIF will be added after the live Hermes Desktop
-verification pass. No mockup or staged image is presented as a real screenshot.
-The page source is `desktop/plugin.js` and the route tests are
+All images were captured from the packaged Hermes Desktop app on Linux reading
+three synthetic fixture sessions. The data is invented; no real transcripts or
+personal information appear. Nothing here is a mockup.
+
+![Coding Inbox session list](docs/images/coding-inbox-list.png)
+
+The list view: store availability badges, search, harness and state filters,
+the Include ended switch, and the empty detail state until a session is
+selected.
+
+![OpenCode session detail](docs/images/coding-inbox-detail-opencode.png)
+
+An OpenCode session with inferred state Idle: the state basis, the store
+estimate cost qualifier, the token count, the resume command with copy button
+and the untrusted-text note.
+
+![Codex CLI session detail](docs/images/coding-inbox-detail-codex.png)
+
+An ended Codex CLI session: the state basis names the `task_complete` event,
+and the transcript shows the user prompt, tool calls and the assistant summary
+as plain text.
+
+![Coding Inbox demo](docs/images/coding-inbox-demo.gif)
+
+Live demo: open the page, select an OpenCode session, then select a Codex
+session. Recorded from the running app window; no frames were reordered or
+synthesized. The page source is `desktop/plugin.js` and the route tests are
 `tests/test_dashboard_api.py`.
 
 ## Known limitations
@@ -271,9 +302,11 @@ The page source is `desktop/plugin.js` and the route tests are
 - Local machine only. There is no collector or remote host support.
 - The plugin cannot start, stop, message or mark sessions. It only lists and
   reads them.
-- Live verification in the Hermes Desktop application has not been recorded yet.
-  The desktop half is currently covered by the source contract test, the Node
-  smoke test with stubs, and the backend route tests.
+- Hermes Desktop verification was done on Linux only (Hermes 1.0.3), against
+  synthetic fixture stores. macOS and Windows desktop behavior is untested, and
+  the page has not been run against real CLI session stores in the desktop app.
+- The desktop half is opt-in: a fresh desktop install shows Coding Inbox as Off
+  in Hermes Market > Plugins until you enable it once (see Install).
 
 ## Contributing
 

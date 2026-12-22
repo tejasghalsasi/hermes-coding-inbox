@@ -53,6 +53,27 @@ def test_lane_spec_exists_and_covers_contract() -> None:
         assert term in text, term
 
 
+def test_readme_screenshots_and_demo_exist() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    images = (
+        "docs/images/coding-inbox-list.png",
+        "docs/images/coding-inbox-detail-opencode.png",
+        "docs/images/coding-inbox-detail-codex.png",
+        "docs/images/coding-inbox-demo.gif",
+    )
+    for rel in images:
+        assert rel in text, rel
+        path = ROOT / rel
+        assert path.is_file(), rel
+        assert path.stat().st_size > 10000, rel
+
+
+def test_readme_documents_desktop_enable_step() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Hermes Market > Plugins" in text
+    assert "opt-in" in text
+
+
 def test_no_em_dash_or_emoji_in_text_files() -> None:
     suffixes = {".md", ".py", ".js", ".json", ".yaml", ".yml", ".txt"}
     skipped = {".git", ".venv", "__pycache__", ".pytest_cache"}
