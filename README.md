@@ -64,6 +64,10 @@ the desktop app open Hermes Market > Plugins, search for "coding" and switch
 Coding Inbox from Off to On. The Coding Inbox row appears in the sidebar right
 away. The toggle is one-time; it survives restarts.
 
+The browser-hosted Hermes Webapp serves the same workspace and keeps its
+plugin decisions per browser profile. Enable Coding Inbox there once as well:
+Hermes Market > Plugins, Installed, switch Coding Inbox from Off to On.
+
 Verify after restart:
 
 - `hermes plugins list` shows `hermes-coding-inbox` enabled.
@@ -103,6 +107,7 @@ was run, not that the surface is known broken.
 | --- | --- | --- | --- | --- |
 | Hermes Agent plugin (tools, `/coding`, dashboard routes) | Hermes Agent 1.0.3, Python 3.12 | Verified: isolated `hermes plugins install` at a pinned SHA, doctor OK (2 tools, 0 hooks), both tools and `/coding` exercised through the real plugin loader, dashboard routes over HTTP | Not tested | Not tested |
 | Hermes Desktop page | Hermes Desktop 1.0.3 (local source build, Electron) | Verified: page opened live from the packaged app on a virtual display, list and detail views read synthetic fixture sessions | Not tested | Not tested |
+| Hermes Webapp page | Hermes Agent 1.0.3 Webapp, Chrome 158 (headless) | Verified: Webapp served from an isolated home, page opened in Chrome from the one-use launch link, enabled in Hermes Market > Plugins, sidebar row, list and detail views read the synthetic fixture sessions | Not tested | Not tested |
 | OpenCode reader | sqlite schema of OpenCode 1.18.31 | Verified against synthetic fixtures built with that schema; columns read through `PRAGMA table_info`, top-level sessions only | Not tested (same home path) | Not tested (store path not handled) |
 | Codex CLI reader | rollout JSONL, plain and `.zst` | Verified against synthetic rollout events and a `.zst` fixture; `.zst` uses the optional `zstandard` module, else the `zstd` CLI | Not tested (same home path) | Not tested (store path not handled) |
 | Claude Code reader | documented `~/.claude/projects` JSONL layout | Best-effort: synthetic fixtures only, no real Claude Code store was available at build time | Not tested | Not tested |
@@ -266,7 +271,9 @@ truncation caps, and the 400/404/422/500 route statuses.
 
 All images were captured from the packaged Hermes Desktop app on Linux reading
 three synthetic fixture sessions. The data is invented; no real transcripts or
-personal information appear. Nothing here is a mockup.
+personal information appear. Nothing here is a mockup. The same page was also
+opened in the browser-hosted Hermes Webapp in Chrome 158 and renders the same
+list and detail views.
 
 ![Coding Inbox session list](docs/images/coding-inbox-list.png)
 
@@ -305,9 +312,10 @@ synthesized. The page source is `desktop/plugin.js` and the route tests are
 - Local machine only. There is no collector or remote host support.
 - The plugin cannot start, stop, message or mark sessions. It only lists and
   reads them.
-- Hermes Desktop verification was done on Linux only (Hermes 1.0.3), against
-  synthetic fixture stores. macOS and Windows desktop behavior is untested, and
-  the page has not been run against real CLI session stores in the desktop app.
+- Hermes Desktop and Hermes Webapp verification was done on Linux only (Hermes
+  1.0.3 desktop app, and the Webapp in headless Chrome 158), against synthetic
+  fixture stores. macOS and Windows are untested, and the page has not been run
+  against real CLI session stores.
 - The desktop half is opt-in: a fresh desktop install shows Coding Inbox as Off
   in Hermes Market > Plugins until you enable it once (see Install).
 

@@ -81,6 +81,7 @@ def test_readme_compatibility_matrix_is_honest() -> None:
     for surface in (
         "Hermes Agent plugin",
         "Hermes Desktop page",
+        "Hermes Webapp page",
         "OpenCode reader",
         "Codex CLI reader",
         "Claude Code reader",
