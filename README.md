@@ -93,21 +93,24 @@ The path overrides exist for tests and non-standard installs. All three readers
 return an empty list when a store is absent; a broken store never hides the
 other two.
 
-Supported CLI versions and environments:
+## Compatibility matrix
 
-- OpenCode: sqlite schema verified against OpenCode 1.18.31 on Linux. Columns are
-  read through `PRAGMA table_info`, so older schemas that lack a column do not
-  break the reader. Only top-level sessions are listed.
-- Codex CLI: rollout JSONL, plain and zstd-compressed. `.zst` files use the
-  optional `zstandard` Python module when installed and fall back to the `zstd`
-  command line tool.
-- Claude Code: parsed from the documented `~/.claude/projects` JSONL layout.
-  This reader is best-effort; no real Claude Code sample was available at build
-  time, so its parsing is covered by synthetic fixtures only.
-- Hermes Agent 0.21.5 or newer (agent tools, slash command, dashboard plugin
-  routes, desktop plugin SDK).
-- Tested on Linux with Python 3.12. macOS uses the same paths and should work;
-  Windows is untested.
+`Verified` means that exact check was run on the current tree; it does not mean
+the surface was exercised against live CLI sessions. `Not tested` means no check
+was run, not that the surface is known broken.
+
+| Surface | Version tested | Linux | macOS | Windows |
+| --- | --- | --- | --- | --- |
+| Hermes Agent plugin (tools, `/coding`, dashboard routes) | Hermes Agent 1.0.3, Python 3.12 | Verified: isolated `hermes plugins install` at a pinned SHA, doctor OK (2 tools, 0 hooks), both tools and `/coding` exercised through the real plugin loader, dashboard routes over HTTP | Not tested | Not tested |
+| Hermes Desktop page | Hermes Desktop 1.0.3 (local source build, Electron) | Verified: page opened live from the packaged app on a virtual display, list and detail views read synthetic fixture sessions | Not tested | Not tested |
+| OpenCode reader | sqlite schema of OpenCode 1.18.31 | Verified against synthetic fixtures built with that schema; columns read through `PRAGMA table_info`, top-level sessions only | Not tested (same home path) | Not tested (store path not handled) |
+| Codex CLI reader | rollout JSONL, plain and `.zst` | Verified against synthetic rollout events and a `.zst` fixture; `.zst` uses the optional `zstandard` module, else the `zstd` CLI | Not tested (same home path) | Not tested (store path not handled) |
+| Claude Code reader | documented `~/.claude/projects` JSONL layout | Best-effort: synthetic fixtures only, no real Claude Code store was available at build time | Not tested | Not tested |
+| Track A adapters and proof harness | stub CLIs against the real kanban dispatcher | Verified: 43/43 proof checks; detectors, parsers and exit maps covered by tests with stub CLIs and synthetic output, not a live CLI run | Not tested | Not tested |
+
+The plugin requires Hermes Agent 0.21.5 or newer (agent tools, slash command,
+dashboard plugin routes, desktop plugin SDK). The package is pure Python plus
+one desktop JS file; there are no compiled dependencies.
 
 ## Architecture
 
@@ -234,12 +237,12 @@ python3 -m venv .venv
 hermes plugins doctor . --ci
 ```
 
-Actual results on the current tree (Linux, Python 3.12): `94 passed` and
+Actual results on the current tree (Linux, Python 3.12): `95 passed` and
 `Plugin Doctor: OK` with 2 tools and 0 hooks registered.
 
 Test files: `test_package.py` (2), `test_readers.py` (8), `test_tools.py` (12),
 `test_fixtures.py` (11), `test_dashboard_api.py` (7), `test_desktop_plugin.py`
-(2), `test_docs.py` (5), `test_adapters.py` (34), `test_runner.py` (12),
+(2), `test_docs.py` (6), `test_adapters.py` (34), `test_runner.py` (12),
 `test_lane_proof.py` (1). The desktop tests are a
 source contract check (allowed imports, no em dash, no `innerHTML`, `eval` or
 `require`) and a Node 22 smoke test that imports `desktop/plugin.js` against

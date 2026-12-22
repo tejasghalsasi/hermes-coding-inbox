@@ -28,6 +28,7 @@ README_SECTIONS = [
     "## What you get",
     "## Install",
     "## Data sources",
+    "## Compatibility matrix",
     "## Architecture",
     "## Status model",
     "## Privacy and security model",
@@ -72,6 +73,24 @@ def test_readme_documents_desktop_enable_step() -> None:
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "Hermes Market > Plugins" in text
     assert "opt-in" in text
+
+
+def test_readme_compatibility_matrix_is_honest() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = text.split("## Compatibility matrix", 1)[1].split("\n## ", 1)[0]
+    for surface in (
+        "Hermes Agent plugin",
+        "Hermes Desktop page",
+        "OpenCode reader",
+        "Codex CLI reader",
+        "Claude Code reader",
+        "Track A adapters and proof harness",
+    ):
+        assert surface in section, surface
+    assert "Verified" in section
+    assert "Not tested" in section
+    assert "Best-effort" in section
+    assert "0.21.5" in section
 
 
 def test_no_em_dash_or_emoji_in_text_files() -> None:
